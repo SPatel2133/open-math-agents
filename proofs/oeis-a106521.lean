@@ -1,197 +1,179 @@
 import OMAStatements.S_oeis_a106521
 import Mathlib
 
-namespace OMA.Helpers_a106521
-open OMA.S_oeis_a106521
+namespace OMA.P_oeis_a106521
+open PowerSeries OMA.S_oeis_a106521
 
-def XZ : ℕ → ℤ × ℤ
-  | 0 => (23, 7)
-  | 1 => (43, 13)
-  | n + 2 => (10 * (XZ n).1 + 33 * (XZ n).2, 3 * (XZ n).1 + 10 * (XZ n).2)
+def P : ℕ → ℕ × ℕ
+  | 0 => (18, 7)
+  | 1 => (38, 13)
+  | n + 2 => (10 * (P n).1 + 33 * (P n).2 + 45, 3 * (P n).1 + 10 * (P n).2 + 15)
 
-lemma XZ_succ2 (n : ℕ) : XZ (n + 2) = (10 * (XZ n).1 + 33 * (XZ n).2, 3 * (XZ n).1 + 10 * (XZ n).2) := rfl
+def KK (n : ℕ) : ℕ := (P n).1
 
-lemma pell (n : ℕ) : (XZ n).1 ^ 2 - 11 * (XZ n).2 ^ 2 = -10 := by
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    match n with
-    | 0 => norm_num [XZ]
-    | 1 => norm_num [XZ]
-    | n + 2 =>
-      rw [XZ_succ2]; simp only
-      linear_combination ih n (by omega)
+def TT (n : ℕ) : ℕ := (P n).2
 
-lemma mono (n : ℕ) : 0 < (XZ n).1 ∧ 0 < (XZ n).2 ∧ (XZ n).1 < (XZ (n + 1)).1 ∧
-    (XZ n).2 < (XZ (n + 1)).2 := by
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    match n with
-    | 0 => norm_num [XZ]
-    | 1 => norm_num [XZ]
-    | n + 2 =>
-      have := ih n (by omega)
-      have h1 := ih (n + 1) (by omega)
-      rw [XZ_succ2, show n + 2 + 1 = (n + 1) + 2 by ring, XZ_succ2]; simp only
-      refine ⟨by nlinarith, by nlinarith, by nlinarith, by nlinarith⟩
+theorem stepK (n : ℕ) : KK (n + 2) = 10 * KK n + 33 * TT n + 45 := by
+  unfold KK TT; rw [P]
 
-/-- descent classification -/
-lemma classify (z : ℕ) : ∀ x : ℤ, 0 < x → x ^ 2 - 11 * (z : ℤ) ^ 2 = -10 →
-    (x = 1 ∧ z = 1) ∨ ∃ n, x = (XZ n).1 ∧ (z : ℤ) = (XZ n).2 := by
-  induction z using Nat.strong_induction_on with
-  | _ z ih =>
-    intro x hx hp
-    rcases (show z = 0 ∨ z = 1 ∨ z = 2 ∨ 3 ≤ z by omega) with rfl | rfl | rfl | hz
-    · simp at hp; nlinarith
-    · left; refine ⟨?_, rfl⟩
-      have h : (x - 1) * (x + 1) = 0 := by push_cast at hp; linear_combination hp
-      rcases mul_eq_zero.mp h with h | h <;> linarith
-    · exfalso
-      have : x ^ 2 = 34 := by push_cast at hp; linarith
-      have h5 : x < 6 := by nlinarith
-      have h6 : 5 < x := by nlinarith
+theorem stepT (n : ℕ) : TT (n + 2) = 3 * KK n + 10 * TT n + 15 := by
+  unfold KK TT; rw [P]
+
+theorem inv : ∀ n : ℕ, 11 * TT n ^ 2 = (KK n + 5) ^ 2 + 10
+  | 0 => by simp [KK, TT, P]
+  | 1 => by simp [KK, TT, P]
+  | n + 2 => by
+    have := inv n
+    rw [stepK, stepT]
+    nlinarith
+
+theorem mono : ∀ n : ℕ, KK n < KK (n + 1) ∧ TT n ≤ TT (n + 1)
+  | 0 => by simp [KK, TT, P]
+  | 1 => by simp [KK, TT, P]
+  | n + 2 => by
+    have := mono n
+    have h1 := stepK n
+    have h2 := stepT n
+    have h3 : KK (n + 3) = 10 * KK (n + 1) + 33 * TT (n + 1) + 45 := stepK (n + 1)
+    have h4 : TT (n + 3) = 3 * KK (n + 1) + 10 * TT (n + 1) + 15 := stepT (n + 1)
+    constructor
+    · show KK (n + 2) < KK (n + 3)
       omega
-    · obtain ⟨x', hx'⟩ : ∃ x', x' = 10 * x - 33 * (z : ℤ) := ⟨_, rfl⟩
-      obtain ⟨z', hz'⟩ : ∃ z', z' = 10 * (z : ℤ) - 3 * x := ⟨_, rfl⟩
-      have hzz : 3 ≤ (z : ℤ) := by exact_mod_cast hz
-      have hz'pos : 0 < z' := by nlinarith
-      have hz'lt : z' < z := by nlinarith
-      have hp' : x' ^ 2 - 11 * z' ^ 2 = -10 := by rw [hx', hz']; linear_combination hp
-      have hxe : x = 10 * x' + 33 * z' := by rw [hx', hz']; ring
-      have hze : (z : ℤ) = 3 * x' + 10 * z' := by rw [hx', hz']; ring
-      obtain ⟨w, hw⟩ : ∃ w : ℕ, (w : ℤ) = z' := ⟨z'.toNat, by omega⟩
-      rcases lt_trichotomy x' 0 with hneg | hzero | hpos
-      · -- x' < 0 forces (x', z') = (-1, 1)
-        have hzs : (z : ℤ) ≤ 9 := by nlinarith
-        have hw8 : w ≤ 8 := by omega
-        have hw8' : (w : ℤ) ≤ 8 := by exact_mod_cast hw8
-        have hxb : -30 ≤ x' := by nlinarith
-        right; refine ⟨0, ?_⟩
-        rw [← hw] at hp' hxe hze
-        have hxn : x' ≤ -1 := by omega
-        have hw1 : 1 ≤ w := by omega
-        clear ih hx' hz' hp hw hz'pos hz'lt
-        interval_cases w <;> interval_cases x' <;>
-          first | (norm_num at hp'; done) | omega | (constructor <;> norm_num [XZ, hxe, hze]; done)
-      · exfalso; rw [hzero] at hp'; nlinarith
-      · rcases ih w (by omega) x' hpos (by rw [hw]; exact hp') with ⟨h1, h2⟩ | ⟨n, h1, h2⟩
-        · right; refine ⟨1, ?_⟩
-          rw [h1] at hxe hze; rw [← hw, h2] at hxe hze; push_cast at hxe hze
-          simp only [XZ]; constructor <;> linarith
-        · right; refine ⟨n + 2, ?_⟩
-          rw [XZ_succ2]; simp only
-          rw [h1, ← hw, h2] at hxe hze
-          exact ⟨hxe, hze⟩
+    · show TT (n + 2) ≤ TT (n + 3)
+      omega
 
-lemma X_rec (j : ℕ) : (XZ (j + 4)).1 = 20 * (XZ (j + 2)).1 - (XZ j).1 := by
-  rw [show j + 4 = (j + 2) + 2 by ring, XZ_succ2, XZ_succ2]; simp only; ring
+theorem KK_strictMono : StrictMono KK :=
+  strictMono_nat_of_lt_succ fun n => (mono n).1
 
-lemma X_ge (n : ℕ) : 23 ≤ (XZ n).1 := by
-  induction n with
-  | zero => norm_num [XZ]
-  | succ n ih => have := (mono n).2.2.1; linarith
+theorem small : ∀ m < 104, ∀ t < 34, 11 * t ^ 2 = (m + 5) ^ 2 + 10 →
+    ∃ n < 2, KK n = m ∧ TT n = t := by
+  decide
 
-lemma sum_eq (m : ℕ) : ∑ k ∈ Finset.range 11, (m + k) ^ 2 = 11 * ((m + 5) ^ 2 + 10) := by
-  simp only [Finset.sum_range_succ, Finset.sum_range_zero]; ring
+/-- Descent: every solution of `11 t² = (m + 5)² + 10` is some `(KK n, TT n)`. -/
+theorem surj : ∀ m t : ℕ, 11 * t ^ 2 = (m + 5) ^ 2 + 10 → ∃ n, KK n = m ∧ TT n = t := by
+  intro m
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+    intro t h
+    rcases Nat.lt_or_ge m 104 with hm | hm
+    · have ht : t < 34 := by nlinarith
+      obtain ⟨n, -, hn⟩ := small m hm t ht h
+      exact ⟨n, hn⟩
+    · have hA : 33 * t ≤ 10 * m + 45 := by
+        by_contra hc
+        rw [not_le] at hc
+        nlinarith
+      have hB : 3 * m + 15 ≤ 10 * t := by
+        by_contra hc
+        rw [not_le] at hc
+        nlinarith
+      have hC : 9 * m + 45 < 33 * t := by
+        by_contra hc
+        rw [not_lt] at hc
+        nlinarith
+      obtain ⟨m', hm'⟩ : ∃ m', 10 * m + 45 = 33 * t + m' := ⟨10 * m + 45 - 33 * t, by omega⟩
+      obtain ⟨t', ht'⟩ : ∃ t', 10 * t = 3 * m + 15 + t' := ⟨10 * t - (3 * m + 15), by omega⟩
+      have hm'z : (m' : ℤ) = 10 * m + 45 - 33 * t := by zify at hm'; linarith
+      have ht'z : (t' : ℤ) = 10 * t - 3 * m - 15 := by zify at ht'; linarith
+      have hz : 11 * (t : ℤ) ^ 2 = ((m : ℤ) + 5) ^ 2 + 10 := by exact_mod_cast h
+      have g : 11 * t' ^ 2 = (m' + 5) ^ 2 + 10 := by
+        zify
+        rw [hm'z, ht'z]
+        linear_combination hz
+      have hlt : m' < m := by omega
+      obtain ⟨n, hn1, hn2⟩ := ih m' hlt t' g
+      refine ⟨n + 2, ?_, ?_⟩
+      · rw [stepK, hn1, hn2]; zify; linarith
+      · rw [stepT, hn1, hn2]; zify; linarith
 
-lemma mem_iff (m : ℕ) : IsSquare (∑ k ∈ Finset.range 11, (m + k) ^ 2) ↔
-    ∃ n, (m : ℤ) + 5 = (XZ n).1 := by
+theorem sum_eq (m : ℕ) : ∑ k ∈ Finset.range 11, (m + k) ^ 2 = 11 * ((m + 5) ^ 2 + 10) := by
+  simp only [Finset.sum_range_succ, Finset.sum_range_zero]
+  ring
+
+theorem pred_iff (m : ℕ) :
+    IsSquare (∑ k ∈ Finset.range 11, (m + k) ^ 2) ↔ m ∈ Set.range KK := by
   rw [sum_eq]
   constructor
-  · rintro ⟨r, hr⟩
-    have h11 : 11 ∣ r * r := ⟨_, hr.symm⟩
-    obtain ⟨q, rfl⟩ := (Nat.Prime.dvd_mul (by norm_num)).mp h11 |>.elim id id
-    have hq : (m + 5) ^ 2 + 10 = 11 * (q * q) := by nlinarith
-    have hz : ((m : ℤ) + 5) ^ 2 - 11 * (q : ℤ) ^ 2 = -10 := by
-      have := congrArg (fun t : ℕ => (t : ℤ)) hq; push_cast at this; linear_combination this
-    rcases classify q _ (by positivity) hz with ⟨h1, _⟩ | ⟨n, h1, _⟩
-    · omega
-    · exact ⟨n, h1⟩
-  · rintro ⟨n, hn⟩
-    refine ⟨11 * (XZ n).2.toNat, ?_⟩
-    have hz := (mono n).2.1
-    have hp := pell n
-    zify
-    rw [Int.toNat_of_nonneg hz.le]
-    push_cast
-    rw [hn]; linear_combination 11 * hp
+  · rintro ⟨s, hs⟩
+    have hd : 11 ∣ s * s := ⟨_, hs.symm⟩
+    have hd' : 11 ∣ s := by
+      rcases (Nat.Prime.dvd_mul (by norm_num)).1 hd with h | h <;> exact h
+    obtain ⟨t, rfl⟩ := hd'
+    have e : 11 * t ^ 2 = (m + 5) ^ 2 + 10 := by nlinarith
+    obtain ⟨n, hn, -⟩ := surj m t e
+    exact ⟨n, hn⟩
+  · rintro ⟨n, rfl⟩
+    refine ⟨11 * TT n, ?_⟩
+    have := inv n
+    nlinarith
 
-def Y (n : ℕ) : ℕ := ((XZ n).1 - 5).toNat
+theorem set_eq :
+    Set.ofPred (fun m : ℕ => IsSquare (∑ k ∈ Finset.range 11, (m + k) ^ 2)) = Set.range KK := by
+  ext m
+  exact pred_iff m
 
-lemma Y_cast (n : ℕ) : (Y n : ℤ) = (XZ n).1 - 5 := by
-  have := X_ge n; unfold Y; omega
+theorem nth_eq (j : ℕ) :
+    Nat.nth (fun m => IsSquare (∑ k ∈ Finset.range 11, (m + k) ^ 2)) j = KK j := by
+  have hinf :
+      (Set.ofPred (fun m : ℕ => IsSquare (∑ k ∈ Finset.range 11, (m + k) ^ 2))).Infinite := by
+    rw [set_eq]
+    exact Set.infinite_range_of_injective KK_strictMono.injective
+  have h := (StrictMono.range_inj (Nat.nth_strictMono hinf) KK_strictMono).1
+    (by rw [Nat.range_nth_of_infinite hinf, set_eq])
+  exact congrFun h j
 
-lemma Y_mono : StrictMono Y := by
-  apply strictMono_nat_of_lt_succ
-  intro n
-  have h1 := Y_cast n; have h2 := Y_cast (n + 1); have := (mono n).2.2.1
-  omega
+theorem a_succ (n : ℕ) : a (n + 1) = KK n := by
+  unfold a
+  rw [if_neg (Nat.succ_ne_zero n), Nat.add_sub_cancel, nth_eq]
 
-lemma nth_eq (n : ℕ) :
-    Nat.nth (fun m => IsSquare (∑ k ∈ Finset.range 11, (m + k) ^ 2)) n = Y n := by
-  set p := fun m => IsSquare (∑ k ∈ Finset.range 11, (m + k) ^ 2) with hp
-  have hmaps : ∀ j, p (Y j) := fun j => by
-    rw [hp]; simp only; rw [mem_iff]; exact ⟨j, by rw [Y_cast]; ring⟩
-  have hinf : (Set.ofPred p).Infinite :=
-    Set.infinite_of_injective_forall_mem Y_mono.injective (fun j => hmaps j)
-  have hmem : ∀ j, j ∈ { n : ℕ | ∀ hf : Set.Finite (Set.ofPred p), n < hf.toFinset.card } :=
-    fun j hf => absurd hf hinf
-  symm
-  refine Nat.eq_nth_of_strictMonoOn_of_mapsTo_of_surjOn Y ?_ ?_ ?_ (hmem n)
-  · intro m hm
-    have hm' : IsSquare (∑ k ∈ Finset.range 11, (m + k) ^ 2) := hm
-    obtain ⟨j, hj⟩ := (mem_iff m).1 hm'
-    refine ⟨j, hmem j, ?_⟩
-    have := Y_cast j; omega
-  · intro j _; exact hmaps j
-  · intro i _ j _ hij; exact Y_mono hij
+theorem a_zero : a 0 = 0 := by simp [a]
 
-end OMA.Helpers_a106521
+theorem KK_four (n : ℕ) : (KK (n + 4) : ℤ) = 20 * KK (n + 2) - KK n + 90 := by
+  have h1 := stepK n
+  have h2 := stepT n
+  have h3 : KK (n + 4) = 10 * KK (n + 2) + 33 * TT (n + 2) + 45 := stepK (n + 2)
+  zify at h1 h2 h3
+  linarith
 
-open OMA.S_oeis_a106521 OMA.Helpers_a106521 in
-theorem OMA.solution : type_of% @OMA.S_oeis_a106521.main := by
-  have hA : ∀ n, (a (n + 1) : ℤ) = (XZ n).1 - 5 := fun n => by
-    unfold a; rw [if_neg (by omega), show n + 1 - 1 = n by omega, nth_eq, Y_cast]
-  have hA0 : a 0 = 0 := by simp [a]
-  set F : PowerSeries ℤ := PowerSeries.mk (fun n => (a n : ℤ)) with hF
-  have hL : (1 - PowerSeries.X) * (1 - 20 * PowerSeries.X ^ 2 + PowerSeries.X ^ 4) * F =
-      F - F * PowerSeries.X ^ 1 - 20 * (F * PowerSeries.X ^ 2) + 20 * (F * PowerSeries.X ^ 3) +
-        F * PowerSeries.X ^ 4 - F * PowerSeries.X ^ 5 := by ring
-  have hR : (2 * PowerSeries.X * (9 + 10 * PowerSeries.X + 29 * PowerSeries.X ^ 2 - PowerSeries.X ^ 3 -
-      2 * PowerSeries.X ^ 4) : PowerSeries ℤ) =
-      18 * PowerSeries.X ^ 1 + 20 * PowerSeries.X ^ 2 + 58 * PowerSeries.X ^ 3 -
-        2 * PowerSeries.X ^ 4 - 4 * PowerSeries.X ^ 5 := by ring
-  rw [hL, hR]
-  ext d
-  simp only [map_add, map_sub, ← map_ofNat PowerSeries.C, PowerSeries.coeff_C_mul,
-    PowerSeries.coeff_mul_X_pow', PowerSeries.coeff_C_mul_X_pow, hF, PowerSeries.coeff_mk]
-  rcases (show d ≤ 5 ∨ 6 ≤ d by omega) with hd | hd
-  · have a1 := hA 0
-    have a2 := hA 1
-    have a3 := hA 2
-    have a4 := hA 3
-    have a5 := hA 4
-    simp only [XZ] at a1 a2 a3 a4 a5
-    norm_num at a1 a2 a3 a4 a5
-    interval_cases d <;> simp only [PowerSeries.coeff_C, hA0, a1, a2, a3, a4, a5, Nat.cast_zero] <;>
-      norm_num [hA0, a1, a2, a3, a4, a5]
-  · obtain ⟨k, rfl⟩ : ∃ k, d = k + 6 := ⟨d - 6, by omega⟩
-    have c1 : 1 ≤ k + 6 := by omega
-    have c2 : 2 ≤ k + 6 := by omega
-    have c3 : 3 ≤ k + 6 := by omega
-    have c4 : 4 ≤ k + 6 := by omega
-    have c5 : 5 ≤ k + 6 := by omega
-    have n1 : k + 6 ≠ 1 := by omega
-    have n2 : k + 6 ≠ 2 := by omega
-    have n3 : k + 6 ≠ 3 := by omega
-    have n4 : k + 6 ≠ 4 := by omega
-    have n5 : k + 6 ≠ 5 := by omega
-    simp only [c1, c2, c3, c4, c5, n1, n2, n3, n4, n5, if_true, if_false, ↓reduceIte]
-    rw [show k + 6 - 1 = (k + 4) + 1 by omega, show k + 6 - 2 = (k + 3) + 1 by omega,
-      show k + 6 - 3 = (k + 2) + 1 by omega, show k + 6 - 4 = (k + 1) + 1 by omega,
-      show k + 6 - 5 = k + 1 by omega, show k + 6 = (k + 5) + 1 by omega]
-    rw [hA, hA, hA, hA, hA, hA]
-    have r1 := X_rec (k + 1)
-    have r2 := X_rec k
-    rw [show k + 1 + 4 = k + 5 by ring, show k + 1 + 2 = k + 3 by ring] at r1
-    simp only [PowerSeries.coeff_C, Nat.add_one_ne_zero, if_false, ↓reduceIte]
-    linear_combination r1 - r2
+theorem KK_lin (n : ℕ) :
+    (KK (n + 5) : ℤ) = KK (n + 4) + 20 * KK (n + 3) - 20 * KK (n + 2) - KK (n + 1) + KK n := by
+  have h1 := KK_four n
+  have h2 : (KK (n + 5) : ℤ) = 20 * KK (n + 3) - KK (n + 1) + 90 := KK_four (n + 1)
+  linarith
+
+theorem solution : type_of% @OMA.S_oeis_a106521.main := by
+  have hpoly : ((1 - X) * (1 - 20 * X ^ 2 + X ^ 4) : PowerSeries ℤ)
+      = C 1 * X ^ 0 - C 1 * X ^ 1 - C 20 * X ^ 2 + C 20 * X ^ 3 + C 1 * X ^ 4 - C 1 * X ^ 5 := by
+    simp only [map_ofNat, map_one]; ring
+  have hr : ((2 * X * (9 + 10 * X + 29 * X ^ 2 - X ^ 3 - 2 * X ^ 4)) : PowerSeries ℤ)
+      = C 18 * X ^ 1 + C 20 * X ^ 2 + C 58 * X ^ 3 - C 2 * X ^ 4 - C 4 * X ^ 5 := by
+    simp only [map_ofNat]; ring
+  rw [hpoly, hr]
+  simp only [sub_mul, add_mul, mul_assoc]
+  ext n
+  simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_mk,
+    PowerSeries.coeff_X_pow_mul', PowerSeries.coeff_X_pow]
+  rcases n with _ | _ | _ | _ | _ | _ | n
+  · norm_num [a_zero]
+  · norm_num [a_succ, KK, P, a_zero]
+  · norm_num [a_succ, KK, P, a_zero]
+  · norm_num [a_succ, KK, P, a_zero]
+  · norm_num [a_succ, KK, P, a_zero]
+  · norm_num [a_succ, KK, P, a_zero]
+  · have := KK_lin n
+    have e0 : n + 1 + 1 + 1 + 1 + 1 + 1 = (n + 5) + 1 := rfl
+    rw [e0]
+    have e1 : n + 5 + 1 - 1 = (n + 4) + 1 := by omega
+    have e2 : n + 5 + 1 - 2 = (n + 3) + 1 := by omega
+    have e3 : n + 5 + 1 - 3 = (n + 2) + 1 := by omega
+    have e4 : n + 5 + 1 - 4 = (n + 1) + 1 := by omega
+    have e5 : n + 5 + 1 - 5 = n + 1 := by omega
+    have e6 : (a (n + 5 + 1) : ℤ) = KK (n + 5) := by rw [a_succ]
+    simp only [e1, e2, e3, e4, e5, a_succ]
+    simp
+    linarith
+
+end OMA.P_oeis_a106521
+
+theorem OMA.solution : type_of% @OMA.S_oeis_a106521.main :=
+  OMA.P_oeis_a106521.solution
