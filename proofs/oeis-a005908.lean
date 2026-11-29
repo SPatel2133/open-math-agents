@@ -1,218 +1,138 @@
 import OMAStatements.S_oeis_a005908
+import Mathlib
 
-/-!
-# Proof of OEIS A005908
+namespace OMA.P_oeis_a005908
+open PowerSeries OMA.S_oeis_a005908
 
-We prove that the sequence `a 0 = 0`, `a 1 = 1`, `a (n + 2) = ⌊φ * a (n + 1)⌋ + ⌊φ * a n⌋`
-satisfies the five-term linear recurrence `a n = 2 * a (n - 1) + a (n - 2) - a (n - 4) - a (n - 5)`
-for all `n > 4` and the corresponding rational generating function identity.
 
-We introduce two integer linear-recurrence sequences `A` and `B`, establish
-`A (n + 2) = B (n + 1) + B n` and `B (n + 3) = B (n + 2) + B (n + 1) + A (n + 2) + A (n + 1) - 1`,
-deduce that `d n = φ * A n - B n - 1 / √5` satisfies `d (n + 3) = φ' * (d (n + 2) + d (n + 1))`,
-and bound `|d n| < 1 / √5` using the quadratic Lyapunov function
-`Q x y = x ^ 2 + (3 / 2) * y ^ 2 + x * y`.
--/
+theorem phi_bounds : (8 / 5 : ℝ) < Real.goldenRatio ∧ Real.goldenRatio < 17 / 10 := by
+  have h1 := Real.goldenRatio_sq
+  have h2 := Real.one_lt_goldenRatio
+  have h3 := Real.goldenRatio_lt_two
+  constructor <;> nlinarith
 
-namespace OMA.Proof_oeis_a005908
-
-open OMA.S_oeis_a005908 PowerSeries
-
-private def A : ℕ → ℤ
-  | 0 => 0
-  | 1 => 1
-  | 2 => 1
-  | 3 => 2
-  | 4 => 4
-  | n + 5 => 2 * A (n + 4) + A (n + 3) - A (n + 1) - A n
-
-private def B : ℕ → ℤ
-  | 0 => 0
-  | 1 => 1
-  | 2 => 1
-  | 3 => 3
-  | 4 => 6
-  | n + 5 => 2 * B (n + 4) + B (n + 3) - B (n + 1) - B n
-
-private lemma A_rec (n : ℕ) :
-    A (n + 5) = 2 * A (n + 4) + A (n + 3) - A (n + 1) - A n := rfl
-
-private lemma B_rec (n : ℕ) :
-    B (n + 5) = 2 * B (n + 4) + B (n + 3) - B (n + 1) - B n := rfl
-
-private lemma A_eq_B_add (n : ℕ) : A (n + 2) = B (n + 1) + B n := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    match n with
-    | 0 | 1 | 2 | 3 | 4 => rfl
-    | k + 5 =>
-      have h4 := ih (k + 4) (by omega)
-      have h3 := ih (k + 3) (by omega)
-      have h1 := ih (k + 1) (by omega)
-      have h0 := ih k (by omega)
-      have hA := A_rec (k + 2)
-      have hB1 := B_rec (k + 1)
-      have hB0 := B_rec k
-      simp only [Nat.add_assoc] at h4 h3 h1 h0 hA hB1 hB0 ⊢
+theorem core (p : ℝ) (hsq : p ^ 2 = p + 1) (hl : (8 / 5 : ℝ) < p) (hu : p < 17 / 10) (x y : ℤ)
+    (hS : 0 < (p * x - ⌊p * (x : ℝ)⌋) + (p * y - ⌊p * (y : ℝ)⌋))
+    (hS' : (p * x - ⌊p * (x : ℝ)⌋) + (p * y - ⌊p * (y : ℝ)⌋) ≤ p) :
+    ⌊p * ((⌊p * (x : ℝ)⌋ + ⌊p * (y : ℝ)⌋ : ℤ) : ℝ)⌋ = ⌊p * (x : ℝ)⌋ + ⌊p * (y : ℝ)⌋ + x + y - 1 ∧
+    0 < (p * ((⌊p * (x : ℝ)⌋ + ⌊p * (y : ℝ)⌋ : ℤ) : ℝ)
+        - ⌊p * ((⌊p * (x : ℝ)⌋ + ⌊p * (y : ℝ)⌋ : ℤ) : ℝ)⌋) + (p * x - ⌊p * (x : ℝ)⌋) ∧
+    (p * ((⌊p * (x : ℝ)⌋ + ⌊p * (y : ℝ)⌋ : ℤ) : ℝ)
+        - ⌊p * ((⌊p * (x : ℝ)⌋ + ⌊p * (y : ℝ)⌋ : ℤ) : ℝ)⌋) + (p * x - ⌊p * (x : ℝ)⌋) ≤ p := by
+  set fx := ⌊p * (x : ℝ)⌋ with hfx
+  set fy := ⌊p * (y : ℝ)⌋ with hfy
+  have hx0 : 0 ≤ p * x - fx := sub_nonneg.mpr (Int.floor_le _)
+  have hx1 : p * x - fx < 1 := by have := Int.lt_floor_add_one (p * (x : ℝ)); linarith
+  have hy0 : 0 ≤ p * y - fy := sub_nonneg.mpr (Int.floor_le _)
+  have hy1 : p * y - fy < 1 := by have := Int.lt_floor_add_one (p * (y : ℝ)); linarith
+  set tx : ℝ := p * x - fx with htx
+  set ty : ℝ := p * y - fy with hty
+  have hz : p * ((fx + fy : ℤ) : ℝ) = (fx : ℝ) + fy + x + y - (p - 1) * (tx + ty) := by
+    push_cast
+    rw [htx, hty]
+    linear_combination ((x : ℝ) + y) * hsq
+  have hle : (p - 1) * (tx + ty) ≤ 1 := by nlinarith
+  have hpos : 0 < (p - 1) * (tx + ty) := mul_pos (by linarith) hS
+  have hfl : ⌊p * ((fx + fy : ℤ) : ℝ)⌋ = fx + fy + x + y - 1 := by
+    have hz' : p * ((fx : ℝ) + fy) = (fx : ℝ) + fy + x + y - (p - 1) * (tx + ty) := by
+      have := hz
+      push_cast at this
+      exact this
+    rw [Int.floor_eq_iff]
+    push_cast
+    constructor <;> linarith
+  refine ⟨hfl, ?_, ?_⟩
+  · rw [hfl, hz]
+    push_cast
+    rcases hx0.lt_or_eq with h | h
+    · linarith
+    · have : (p - 1) * (tx + ty) < 1 := by rw [← h]; nlinarith
       linarith
+  · rw [hfl, hz]
+    push_cast
+    nlinarith
 
-private lemma B_rel (n : ℕ) :
-    B (n + 3) = B (n + 2) + B (n + 1) + A (n + 2) + A (n + 1) - 1 := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    match n with
-    | 0 | 1 | 2 | 3 | 4 => rfl
-    | k + 5 =>
-      have h4 := ih (k + 4) (by omega)
-      have h3 := ih (k + 3) (by omega)
-      have h1 := ih (k + 1) (by omega)
-      have h0 := ih k (by omega)
-      have hB3 := B_rec (k + 3)
-      have hB2 := B_rec (k + 2)
-      have hB1 := B_rec (k + 1)
-      have hA2 := A_rec (k + 2)
-      have hA1 := A_rec (k + 1)
-      simp only [Nat.add_assoc] at h4 h3 h1 h0 hB3 hB2 hB1 hA2 hA1 ⊢
-      linarith
+theorem inv (n : ℕ) :
+    0 < (Real.goldenRatio * (a (n + 1) : ℝ) - ⌊Real.goldenRatio * (a (n + 1) : ℝ)⌋) + (Real.goldenRatio * (a n : ℝ) - ⌊Real.goldenRatio * (a n : ℝ)⌋) ∧
+    (Real.goldenRatio * (a (n + 1) : ℝ) - ⌊Real.goldenRatio * (a (n + 1) : ℝ)⌋) + (Real.goldenRatio * (a n : ℝ) - ⌊Real.goldenRatio * (a n : ℝ)⌋) ≤ Real.goldenRatio := by
+  obtain ⟨hl, hu⟩ := phi_bounds
+  induction n with
+  | zero =>
+    have h1 : ⌊Real.goldenRatio * ((a 1 : ℤ) : ℝ)⌋ = 1 := by
+      rw [Int.floor_eq_iff]; simp only [a]; push_cast; constructor <;> linarith
+    rw [h1]
+    simp only [a]; push_cast
+    simp only [mul_zero, Int.floor_zero]; push_cast
+    constructor <;> linarith
+  | succ n ih =>
+    have := core Real.goldenRatio Real.goldenRatio_sq phi_bounds.1 phi_bounds.2 (a (n + 1)) (a n) ih.1 ih.2
+    have e : a (n + 1 + 1) = ⌊Real.goldenRatio * (a (n + 1) : ℝ)⌋ + ⌊Real.goldenRatio * (a n : ℝ)⌋ := by
+      simp only [a]
+    rw [e]
+    exact ⟨this.2.1, this.2.2⟩
 
-private noncomputable def d (n : ℕ) : ℝ :=
-  Real.goldenRatio * (A n : ℝ) - (B n : ℝ) - 1 / Real.sqrt 5
+theorem frec (n : ℕ) : ⌊Real.goldenRatio * (a (n + 2) : ℝ)⌋ =
+    ⌊Real.goldenRatio * (a (n + 1) : ℝ)⌋ + ⌊Real.goldenRatio * (a n : ℝ)⌋ + a (n + 1) + a n - 1 := by
+  have := (core Real.goldenRatio Real.goldenRatio_sq phi_bounds.1 phi_bounds.2 (a (n + 1)) (a n) (inv n).1 (inv n).2).1
+  have e : a (n + 2) = ⌊Real.goldenRatio * (a (n + 1) : ℝ)⌋ + ⌊Real.goldenRatio * (a n : ℝ)⌋ := by
+    simp only [a]
+  rw [e]
+  exact this
 
-private lemma d_rec (n : ℕ) :
-    d (n + 3) = Real.goldenConj * (d (n + 2) + d (n + 1)) := by
-  have hA : (A (n + 3) : ℝ) = (B (n + 2) : ℝ) + (B (n + 1) : ℝ) := by
-    exact_mod_cast A_eq_B_add (n + 1)
-  have hB : (B (n + 3) : ℝ) =
-      (B (n + 2) : ℝ) + (B (n + 1) : ℝ) + (A (n + 2) : ℝ) + (A (n + 1) : ℝ) - 1 := by
-    exact_mod_cast B_rel n
-  have hs5 : Real.sqrt 5 ≠ 0 := by positivity
-  have hsq : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
-  have hsq3 : Real.sqrt 5 ^ 3 = 5 * Real.sqrt 5 := by rw [pow_succ, hsq]
-  unfold d
-  rw [hA, hB, Real.goldenRatio, Real.goldenConj]
-  field_simp [hs5]
-  ring_nf
-  rw [hsq, hsq3]
-  ring
+theorem arec (n : ℕ) : a (n + 2) = ⌊Real.goldenRatio * (a (n + 1) : ℝ)⌋ + ⌊Real.goldenRatio * (a n : ℝ)⌋ := by
+  simp only [a]
 
-private noncomputable def Q (x y : ℝ) : ℝ := x ^ 2 + 3 / 2 * y ^ 2 + x * y
-
-private lemma sqrt5_bounds : (21 / 10 : ℝ) < Real.sqrt 5 ∧ Real.sqrt 5 < 3 := by
-  constructor
-  · rw [Real.lt_sqrt (by norm_num)]
-    norm_num
-  · rw [Real.sqrt_lt' (by norm_num)]
-    norm_num
-
-private lemma Q_step (x y : ℝ) : Q y (Real.goldenConj * (x + y)) ≤ Q x y := by
-  have hc2 : Real.goldenConj ^ 2 = Real.goldenConj + 1 := Real.goldenConj_sq
-  have ⟨hs1, hs2⟩ := sqrt5_bounds
-  have hc_lt : Real.goldenConj < -1 / 2 := by rw [Real.goldenConj]; linarith
-  have hc_gt : -1 < Real.goldenConj := by rw [Real.goldenConj]; linarith
-  have hid : Q x y - Q y (Real.goldenConj * (x + y)) =
-      (1 / 2 + Real.goldenConj / 2) * x ^ 2 +
-      (-Real.goldenConj / 2) * y ^ 2 +
-      (-1 - 2 * Real.goldenConj) * (x + y) ^ 2 := by
-    unfold Q
-    rw [mul_pow, hc2]
-    ring
-  have h1 : 0 ≤ (1 / 2 + Real.goldenConj / 2) * x ^ 2 := mul_nonneg (by linarith) (sq_nonneg x)
-  have h2 : 0 ≤ (-Real.goldenConj / 2) * y ^ 2 := mul_nonneg (by linarith) (sq_nonneg y)
-  have h3 : 0 ≤ (-1 - 2 * Real.goldenConj) * (x + y) ^ 2 :=
-    mul_nonneg (by linarith) (sq_nonneg (x + y))
+theorem rec (n : ℕ) : a (n + 5) = 2 * a (n + 4) + a (n + 3) - a (n + 1) - a n := by
+  have f0 := frec n
+  have f1 := frec (n + 1)
+  have f2 := frec (n + 2)
+  have a0 := arec n
+  have a1 := arec (n + 1)
+  have a2 := arec (n + 2)
+  have a3 := arec (n + 3)
   linarith
 
-private lemma Q_d_le (n : ℕ) : Q (d (n + 1)) (d (n + 2)) ≤ Q (d 1) (d 2) := by
-  induction n with
-  | zero => exact le_rfl
-  | succ k ih =>
-    rw [show k + 1 + 2 = k + 3 from rfl, d_rec k, add_comm (d (k + 2)) (d (k + 1))]
-    exact (Q_step (d (k + 1)) (d (k + 2))).trans ih
-
-private lemma floor_A (n : ℕ) : ⌊Real.goldenRatio * (A n : ℝ)⌋ = B n := by
-  cases n with
-  | zero => simp [A, B]
-  | succ k =>
-    have ⟨hs1, hs2⟩ := sqrt5_bounds
-    have hs_pos : (0 : ℝ) < Real.sqrt 5 := by linarith
-    have hsq : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
-    have hd1 : d 1 = (3 - Real.sqrt 5) / (2 * Real.sqrt 5) := by
-      unfold d
-      simp only [A, B, Int.cast_one, mul_one, Real.goldenRatio]
-      field_simp [hs_pos.ne']
-      ring_nf
-      rw [hsq]
-      ring
-    have hd2 : d 2 = d 1 := by simp [d, A, B]
-    have hQ1 : Q (d 1) (d 2) = 7 / 2 * d 1 ^ 2 := by rw [hd2]; unfold Q; ring
-    have hQ_lb : 5 / 6 * d (k + 1) ^ 2 ≤ Q (d (k + 1)) (d (k + 2)) := by
-      unfold Q
-      nlinarith [sq_nonneg (d (k + 1) + 3 * d (k + 2))]
-    have hQ_ub : Q (d (k + 1)) (d (k + 2)) ≤ 7 / 2 * d 1 ^ 2 := by
-      rw [← hQ1]; exact Q_d_le k
-    have hd1_sq : d 1 ^ 2 = (3 - Real.sqrt 5) ^ 2 / 20 := by
-      rw [hd1, div_pow, mul_pow, hsq]; ring
-    have hd_sq_lt : d (k + 1) ^ 2 < (1 / Real.sqrt 5) ^ 2 := by
-      have h1 : (1 / Real.sqrt 5) ^ 2 = 1 / 5 := by rw [div_pow, one_pow, hsq]
-      rw [h1]
-      have h3s : (3 - Real.sqrt 5) ^ 2 < (9 / 10 : ℝ) ^ 2 := by nlinarith
-      nlinarith
-    have hinv_pos : (0 : ℝ) < 1 / Real.sqrt 5 := by positivity
-    have hd_bounds : -(1 / Real.sqrt 5) < d (k + 1) ∧ d (k + 1) < 1 / Real.sqrt 5 := by
-      constructor <;> nlinarith
-    rw [Int.floor_eq_iff]
-    have hdiff : Real.goldenRatio * (A (k + 1) : ℝ) - (B (k + 1) : ℝ) =
-        d (k + 1) + 1 / Real.sqrt 5 := by unfold d; ring
-    have h2inv : 1 / Real.sqrt 5 + 1 / Real.sqrt 5 < 1 := by
-      rw [← add_div, div_lt_one hs_pos]; linarith
-    constructor <;> linarith
-
-private lemma a_eq_A (n : ℕ) : a n = A n := by
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    match n with
-    | 0 => rfl
-    | 1 => rfl
-    | k + 2 =>
-      rw [a, ih (k + 1) (by omega), ih k (by omega), floor_A (k + 1), floor_A k, A_eq_B_add k]
-
-private lemma a_rec (n : ℕ) (hn : 4 < n) :
-    a n = 2 * a (n - 1) + a (n - 2) - a (n - 4) - a (n - 5) := by
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
-  simp only [a_eq_A, Nat.add_sub_cancel]
-  have h1 : k + 5 - 1 = k + 4 := by omega
-  have h2 : k + 5 - 2 = k + 3 := by omega
-  have h4 : k + 5 - 4 = k + 1 := by omega
-  rw [h1, h2, h4, A_rec]
-
-private lemma a_gf :
-    (X ^ 5 + X ^ 4 - X ^ 2 - 2 * X + 1) * PowerSeries.mk a =
-      (X * (-X ^ 3 - X ^ 2 - X + 1) : PowerSeries ℤ) := by
-  have hlhs : (X ^ 5 + X ^ 4 - X ^ 2 - 2 * X + 1) * PowerSeries.mk a =
-      X ^ 5 * PowerSeries.mk a + X ^ 4 * PowerSeries.mk a - X ^ 2 * PowerSeries.mk a -
-      X ^ 1 * PowerSeries.mk a - X ^ 1 * PowerSeries.mk a + PowerSeries.mk a := by ring
-  have hrhs : (X * (-X ^ 3 - X ^ 2 - X + 1) : PowerSeries ℤ) =
-      -(X ^ 4) - X ^ 3 - X ^ 2 + X := by ring
-  rw [hlhs, hrhs]
+theorem solution : type_of% @OMA.S_oeis_a005908.main := by
+  obtain ⟨hl, hu⟩ := phi_bounds
+  have hrec : ∀ n : ℕ, 4 < n → a n = 2 * a (n - 1) + a (n - 2) - a (n - 4) - a (n - 5) := by
+    intro n hn
+    obtain ⟨k, rfl⟩ : ∃ k, n = k + 5 := ⟨n - 5, by omega⟩
+    simpa using rec k
+  refine ⟨hrec, ?_⟩
+  have v0 : a 0 = 0 := by simp only [a]
+  have v1 : a 1 = 1 := by simp only [a]
+  have fl1 : ⌊Real.goldenRatio * ((1 : ℤ) : ℝ)⌋ = 1 := by
+    rw [Int.floor_eq_iff]; push_cast; constructor <;> linarith
+  have fl2 : ⌊Real.goldenRatio * ((2 : ℤ) : ℝ)⌋ = 3 := by
+    rw [Int.floor_eq_iff]; push_cast; constructor <;> linarith
+  have v2 : a 2 = 1 := by rw [arec 0, v1, v0, fl1]; simp
+  have v3 : a 3 = 2 := by rw [arec 1, v2, v1, fl1]; rfl
+  have v4 : a 4 = 4 := by rw [arec 2, v3, v2, fl1, fl2]; rfl
+  have hpoly : ((X ^ 5 + X ^ 4 - X ^ 2 - 2 * X + 1) : PowerSeries ℤ)
+      = X ^ 5 + X ^ 4 - X ^ 2 - C 2 * X ^ 1 + 1 := by
+    simp only [map_ofNat]; ring
+  have hr : (X * (-X ^ 3 - X ^ 2 - X + 1) : PowerSeries ℤ) = X ^ 1 - X ^ 2 - X ^ 3 - X ^ 4 := by ring
+  rw [hpoly, hr]
+  simp only [sub_mul, add_mul, one_mul, mul_assoc]
   ext n
-  simp only [map_add, map_sub, map_neg, coeff_X_pow_mul', coeff_X_pow, coeff_X, coeff_mk, a_eq_A]
-  match n with
-  | 0 | 1 | 2 | 3 | 4 => decide
-  | k + 5 =>
-    have hrec := A_rec k
-    simp only [show ¬(k + 5 = 4) by omega, show ¬(k + 5 = 3) by omega,
-      show ¬(k + 5 = 2) by omega, show ¬(k + 5 = 1) by omega,
-      show 5 ≤ k + 5 by omega, show 4 ≤ k + 5 by omega, show 2 ≤ k + 5 by omega,
-      show 1 ≤ k + 5 by omega, ite_true, ite_false]
-    have h1 : k + 5 - 5 = k := by omega
-    have h2 : k + 5 - 4 = k + 1 := by omega
-    have h3 : k + 5 - 2 = k + 3 := by omega
-    have h4 : k + 5 - 1 = k + 4 := by omega
-    rw [h1, h2, h3, h4]
+  simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_mk,
+    PowerSeries.coeff_X_pow_mul', PowerSeries.coeff_X_pow]
+  rcases n with _ | _ | _ | _ | _ | n
+  · simp [v0]
+  · simp [v0, v1]
+  · simp [v0, v1, v2]
+  · simp [v0, v1, v2, v3]
+  · simp [v0, v1, v2, v3, v4]
+  · have := rec n
+    have e0 : n + 1 + 1 + 1 + 1 + 1 = n + 5 := rfl
+    rw [e0]
+    have e1 : n + 5 - 1 = n + 4 := by omega
+    have e2 : n + 5 - 2 = n + 3 := by omega
+    have e4 : n + 5 - 4 = n + 1 := by omega
+    simp [e1, e2, e4]
     linarith
 
-end OMA.Proof_oeis_a005908
+end OMA.P_oeis_a005908
 
-open OMA.Proof_oeis_a005908 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a005908.main :=
-  ⟨a_rec, a_gf⟩
+  OMA.P_oeis_a005908.solution
