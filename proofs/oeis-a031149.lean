@@ -1,293 +1,204 @@
 import OMAStatements.S_oeis_a031149
+import Mathlib
 
-open PowerSeries
-open OMA.S_oeis_a031149
+namespace OMA.P_oeis_a031149
+open PowerSeries OMA.S_oeis_a031149
 
-namespace OMA.A031149Proof
+def P : ℕ → ℕ × ℕ
+  | 0 => (0, 0)
+  | 1 => (1, 0)
+  | 2 => (2, 0)
+  | 3 => (3, 0)
+  | 4 => (4, 1)
+  | 5 => (7, 2)
+  | 6 => (13, 4)
+  | 7 => (16, 5)
+  | n + 8 => (19 * (P (n + 1)).1 + 60 * (P (n + 1)).2, 6 * (P (n + 1)).1 + 19 * (P (n + 1)).2)
 
-private def step (p : ℤ × ℤ) : ℤ × ℤ :=
-  (19 * p.1 + 60 * p.2, 6 * p.1 + 19 * p.2)
+def XX (n : ℕ) : ℕ := (P n).1
 
-private def back (p : ℤ × ℤ) : ℤ × ℤ :=
-  (19 * p.1 - 60 * p.2, 19 * p.2 - 6 * p.1)
+def YY (n : ℕ) : ℕ := (P n).2
 
-private def norm (p : ℤ × ℤ) : ℤ := p.1 ^ 2 - 10 * p.2 ^ 2
+theorem stepX (n : ℕ) : XX (n + 8) = 19 * XX (n + 1) + 60 * YY (n + 1) := by
+  unfold XX YY; rw [P]
 
-/-- Positive solutions whose inverse Pell step has a negative second coordinate. -/
-private def seed (i : Fin 7) : ℤ × ℤ :=
-  ![(1, 0), (2, 0), (3, 0), (4, 1), (7, 2), (13, 4), (16, 5)] i
+theorem stepY (n : ℕ) : YY (n + 8) = 6 * XX (n + 1) + 19 * YY (n + 1) := by
+  unfold XX YY; rw [P]
 
-private def orbit : ℕ → Fin 7 → ℤ × ℤ
-  | 0, i => seed i
-  | k + 1, i => step (orbit k i)
+theorem norm_step (n : ℕ) :
+    XX (n + 8) ^ 2 + 10 * YY (n + 1) ^ 2 = XX (n + 1) ^ 2 + 10 * YY (n + 8) ^ 2 := by
+  rw [stepX, stepY]; ring
 
-private theorem step_back (p : ℤ × ℤ) : step (back p) = p := by
-  rcases p with ⟨x, y⟩
-  apply Prod.ext <;> simp [step, back] <;> ring
+theorem inv : ∀ n : ℕ, 10 * YY n ^ 2 ≤ XX n ^ 2 ∧ XX n ^ 2 ≤ 10 * YY n ^ 2 + 9
+  | 0 => by simp [XX, YY, P]
+  | 1 => by simp [XX, YY, P]
+  | 2 => by simp [XX, YY, P]
+  | 3 => by simp [XX, YY, P]
+  | 4 => by simp [XX, YY, P]
+  | 5 => by simp [XX, YY, P]
+  | 6 => by simp [XX, YY, P]
+  | 7 => by simp [XX, YY, P]
+  | n + 8 => by
+    have := inv (n + 1)
+    have := norm_step n
+    omega
 
-private theorem norm_step (p : ℤ × ℤ) : norm (step p) = norm p := by
-  simp [norm, step]
-  ring
-
-private theorem norm_back (p : ℤ × ℤ) : norm (back p) = norm p := by
-  have h := norm_step (back p)
-  rw [step_back] at h
-  exact h.symm
-
-private theorem orbit_bounds (k : ℕ) (i : Fin 7) :
-    0 < (orbit k i).1 ∧ 0 ≤ (orbit k i).2 ∧
-      0 ≤ norm (orbit k i) ∧ norm (orbit k i) < 10 := by
-  induction k with
-  | zero => fin_cases i <;> decide
-  | succ k ih =>
-    rcases ih with ⟨hx, hy, hl, hu⟩
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · change 0 < 19 * (orbit k i).1 + 60 * (orbit k i).2
-      omega
-    · change 0 ≤ 6 * (orbit k i).1 + 19 * (orbit k i).2
-      omega
-    · simpa only [orbit, norm_step] using hl
-    · simpa only [orbit, norm_step] using hu
-
-private theorem step_lt (p q : ℤ × ℤ) (hx : p.1 < q.1) (hy : p.2 ≤ q.2) :
-    (step p).1 < (step q).1 ∧ (step p).2 ≤ (step q).2 := by
-  dsimp [step]
+theorem div10 (n : ℕ) : XX n ^ 2 / 10 = YY n ^ 2 := by
+  have := inv n
   omega
 
-private theorem orbit_adjacent (k : ℕ) (i : Fin 6) :
-    (orbit k ⟨i, by omega⟩).1 < (orbit k ⟨i + 1, by omega⟩).1 ∧
-      (orbit k ⟨i, by omega⟩).2 ≤ (orbit k ⟨i + 1, by omega⟩).2 := by
-  induction k with
-  | zero => fin_cases i <;> decide
-  | succ k ih => exact step_lt _ _ ih.1 ih.2
-
-private theorem orbit_next (k : ℕ) :
-    (orbit k 6).1 < (orbit (k + 1) 0).1 ∧ (orbit k 6).2 ≤ (orbit (k + 1) 0).2 := by
-  induction k with
-  | zero => decide
-  | succ k ih => exact step_lt _ _ ih.1 ih.2
-
-private theorem finite_seeds :
-    ∀ (x : Fin 54) (y : Fin 18),
-      0 < x.val → 0 ≤ norm (x.val, y.val) → norm (x.val, y.val) < 10 →
-      (back (x.val, y.val)).2 < 0 → ∃ i : Fin 7, ((x.val : ℤ), (y.val : ℤ)) = seed i := by
-  decide +kernel
-
-private theorem orbit_complete (x y : ℤ) (hx : 0 < x) (hy : 0 ≤ y)
-    (hl : 0 ≤ norm (x, y)) (hu : norm (x, y) < 10) :
-    ∃ k i, (x, y) = orbit k i := by
-  suffices key : ∀ (n : ℕ) (x y : ℤ), x.toNat = n → 0 < x → 0 ≤ y →
-      0 ≤ norm (x, y) → norm (x, y) < 10 → ∃ k i, (x, y) = orbit k i from
-    key x.toNat x y rfl hx hy hl hu
-  intro n
-  induction n using Nat.strong_induction_on with
-  | h n ih =>
-    intro x y hn hx hy hl hu
-    have hxl : 10 * y ^ 2 ≤ x ^ 2 := by simpa [norm, sub_nonneg] using hl
-    have hxu : x ^ 2 - 10 * y ^ 2 ≤ 9 := by
-      change x ^ 2 - 10 * y ^ 2 < 10 at hu
+theorem mono : ∀ n : ℕ, XX (n + 1) < XX (n + 2) ∧ YY (n + 1) ≤ YY (n + 2)
+  | 0 => by simp [XX, YY, P]
+  | 1 => by simp [XX, YY, P]
+  | 2 => by simp [XX, YY, P]
+  | 3 => by simp [XX, YY, P]
+  | 4 => by simp [XX, YY, P]
+  | 5 => by simp [XX, YY, P]
+  | 6 => by simp [XX, YY, P]
+  | n + 7 => by
+    have := mono n
+    have h1 := stepX n
+    have h2 := stepY n
+    have h3 : XX (n + 9) = 19 * XX (n + 2) + 60 * YY (n + 2) := stepX (n + 1)
+    have h4 : YY (n + 9) = 6 * XX (n + 2) + 19 * YY (n + 2) := stepY (n + 1)
+    constructor
+    · show XX (n + 8) < XX (n + 9)
       omega
-    by_cases hy' : 0 ≤ (back (x, y)).2
-    · have hx' : 0 < (back (x, y)).1 := by
-        change 0 < 19 * x - 60 * y
-        by_contra! h
-        have hp := mul_nonneg (show 0 ≤ 60 * y - 19 * x by omega)
-          (show 0 ≤ 60 * y + 19 * x by omega)
-        have hx2 : 0 < x ^ 2 := sq_pos_of_pos hx
-        nlinarith
-      have hlt : (back (x, y)).1 < x := by
-        change 19 * x - 60 * y < x
-        change 0 ≤ 19 * y - 6 * x at hy'
-        omega
-      obtain ⟨k, i, hi⟩ := ih (back (x, y)).1.toNat (by omega)
-        _ _ rfl hx' hy' (by rwa [norm_back]) (by rwa [norm_back])
-      exact ⟨k + 1, i, by rw [orbit, ← hi, step_back]⟩
-    · have hyb : y < 18 := by
-        change ¬ 0 ≤ 19 * y - 6 * x at hy'
-        have hp := mul_pos (show 0 < 6 * x - 19 * y by omega)
-          (show 0 < 6 * x + 19 * y by omega)
-        by_contra! h
-        have hsq := mul_nonneg (show 0 ≤ y - 18 by omega) (show 0 ≤ y + 18 by omega)
-        nlinarith
-      have hxb : x < 54 := by
-        have hle : y ≤ 17 := by omega
-        have hp := mul_nonneg (show 0 ≤ 17 - y by omega) (show 0 ≤ 17 + y by omega)
-        by_contra! h
-        have hsq := mul_nonneg (show 0 ≤ x - 54 by omega) (show 0 ≤ x + 54 by omega)
-        nlinarith
-      let i : Fin 54 := ⟨x.toNat, by omega⟩
-      let j : Fin 18 := ⟨y.toNat, by omega⟩
-      have hi : (i.val : ℤ) = x := Int.toNat_of_nonneg (by omega)
-      have hj : (j.val : ℤ) = y := Int.toNat_of_nonneg hy
-      obtain ⟨s, hs⟩ := finite_seeds i j (by omega)
-        (by rw [hi, hj]; exact hl) (by rw [hi, hj]; exact hu)
-        (by rw [hi, hj]; omega)
-      rw [hi, hj] at hs
-      exact ⟨0, s, hs⟩
+    · show YY (n + 8) ≤ YY (n + 9)
+      omega
 
-/-- Start at zero, then list the seven interleaved orbits in blocks. -/
-private def enumerated : ℕ → ℕ
-  | 0 => 0
-  | m + 1 => (orbit (m / 7) ⟨m % 7, by omega⟩).1.toNat
-
-private theorem enumerated_mono : StrictMono enumerated := by
+theorem XX_strictMono : StrictMono XX := by
   apply strictMono_nat_of_lt_succ
   intro n
-  cases n with
-  | zero => decide
-  | succ m =>
-    change (orbit (m / 7) ⟨m % 7, by omega⟩).1.toNat <
-      (orbit ((m + 1) / 7) ⟨(m + 1) % 7, by omega⟩).1.toNat
-    by_cases h : m % 7 < 6
-    · have hq : (m + 1) / 7 = m / 7 := by omega
-      have hr : (⟨(m + 1) % 7, by omega⟩ : Fin 7) =
-          ⟨(⟨m % 7, h⟩ : Fin 6).val + 1, by omega⟩ := by
-        apply Fin.ext
-        dsimp
-        omega
-      rw [hq, hr]
-      have hh := (orbit_adjacent (m / 7) ⟨m % 7, h⟩).1
-      have hright := (orbit_bounds (m / 7) ⟨(⟨m % 7, h⟩ : Fin 6).val + 1, by omega⟩).1
-      exact (Int.toNat_lt_toNat hright).2 hh
-    · have hq : (m + 1) / 7 = m / 7 + 1 := by omega
-      have hr : (⟨(m + 1) % 7, by omega⟩ : Fin 7) = 0 := by
-        apply Fin.ext
-        change (m + 1) % 7 = 0
-        omega
-      have hs : (⟨m % 7, by omega⟩ : Fin 7) = 6 := by
-        apply Fin.ext
-        change m % 7 = 6
-        omega
-      rw [hq, hr, hs]
-      exact (Int.toNat_lt_toNat (orbit_bounds (m / 7 + 1) 0).1).2 (orbit_next (m / 7)).1
+  rcases n with _ | n
+  · simp [XX, P]
+  · exact (mono n).1
 
-private theorem square_iff (x : ℕ) :
-    IsSquare (x ^ 2 / 10) ↔ ∃ y : ℕ, 0 ≤ norm (x, y) ∧ norm (x, y) < 10 := by
+theorem small : ∀ y < 18, ∀ x < 60, 10 * y ^ 2 ≤ x ^ 2 → x ^ 2 ≤ 10 * y ^ 2 + 9 →
+    ∃ k < 16, XX k = x ∧ YY k = y := by
+  decide
+
+/-- Descent: every solution of `10 y² ≤ x² ≤ 10 y² + 9` is some `(XX k, YY k)`. -/
+theorem surj : ∀ y x : ℕ, 10 * y ^ 2 ≤ x ^ 2 → x ^ 2 ≤ 10 * y ^ 2 + 9 →
+    ∃ k, XX k = x ∧ YY k = y := by
+  intro y
+  induction y using Nat.strong_induction_on with
+  | _ y ih =>
+    intro x h1 h2
+    rcases Nat.lt_or_ge y 18 with hy | hy
+    · have hx : x < 60 := by nlinarith
+      obtain ⟨k, -, hk⟩ := small y hy x hx h1 h2
+      exact ⟨k, hk⟩
+    · have hA : 60 * y ≤ 19 * x := by nlinarith
+      have hB : 6 * x ≤ 19 * y := by
+        by_contra hc
+        rw [not_le] at hc
+        nlinarith
+      have hC : 3 * y < x := by nlinarith
+      obtain ⟨x', hx'⟩ : ∃ x', 19 * x = 60 * y + x' := ⟨19 * x - 60 * y, by omega⟩
+      obtain ⟨y', hy'⟩ : ∃ y', 19 * y = 6 * x + y' := ⟨19 * y - 6 * x, by omega⟩
+      have hx'z : (x' : ℤ) = 19 * x - 60 * y := by zify at hx'; linarith
+      have hy'z : (y' : ℤ) = 19 * y - 6 * x := by zify at hy'; linarith
+      have hN : (x' : ℤ) ^ 2 - 10 * (y' : ℤ) ^ 2 = (x : ℤ) ^ 2 - 10 * (y : ℤ) ^ 2 := by
+        rw [hx'z, hy'z]; ring
+      have g1 : 10 * y' ^ 2 ≤ x' ^ 2 := by zify at h1 ⊢; linarith
+      have g2 : x' ^ 2 ≤ 10 * y' ^ 2 + 9 := by zify at h2 ⊢; linarith
+      have hlt : y' < y := by omega
+      obtain ⟨k, hk1, hk2⟩ := ih y' hlt x' g1 g2
+      rcases k with _ | k
+      · simp [XX, YY, P] at hk1 hk2
+        omega
+      · refine ⟨k + 8, ?_, ?_⟩
+        · rw [stepX, hk1, hk2]; zify; linarith
+        · rw [stepY, hk1, hk2]; zify; linarith
+
+theorem pred_iff (x : ℕ) : IsSquare (x ^ 2 / 10) ↔ x ∈ Set.range XX := by
   constructor
   · rintro ⟨y, hy⟩
-    have hm := Nat.mod_add_div (x ^ 2) 10
-    have hb := Nat.mod_lt (x ^ 2) (by decide : 0 < 10)
-    rw [hy, ← pow_two] at hm
-    have hz : ((x ^ 2 : ℕ) : ℤ) = (x ^ 2 % 10 : ℕ) + 10 * (y : ℤ) ^ 2 := by
-      exact_mod_cast hm.symm
-    refine ⟨y, ?_, ?_⟩ <;> simp only [norm, Nat.cast_pow] at * <;> omega
-  · rintro ⟨y, hl, hu⟩
-    have hl' : 10 * (y ^ 2 : ℕ) ≤ x ^ 2 := by
-      have hz : 10 * (y : ℤ) ^ 2 ≤ (x : ℤ) ^ 2 := by simpa [norm, sub_nonneg] using hl
-      exact_mod_cast hz
-    have hu' : x ^ 2 < 10 * y ^ 2 + 10 := by
-      have hz : (x : ℤ) ^ 2 < 10 * (y : ℤ) ^ 2 + 10 := by
-        simpa [norm, sub_lt_iff_lt_add, add_comm] using hu
-      exact_mod_cast hz
-    exact ⟨y, by rw [← pow_two]; omega⟩
+    have e2 : x ^ 2 / 10 = y ^ 2 := by rw [hy]; ring
+    obtain ⟨k, hk, -⟩ := surj y x (by omega) (by omega)
+    exact ⟨k, hk⟩
+  · rintro ⟨k, rfl⟩
+    refine ⟨YY k, ?_⟩
+    rw [div10]; ring
 
-private theorem enumerated_range :
-    Set.range enumerated = {x : ℕ | IsSquare (x ^ 2 / 10)} := by
+theorem set_eq : Set.ofPred (fun x : ℕ => IsSquare (x ^ 2 / 10)) = Set.range XX := by
   ext x
+  exact pred_iff x
+
+theorem nth_eq (k : ℕ) : Nat.nth (fun x => IsSquare (x ^ 2 / 10)) k = XX k := by
+  have hinf : (Set.ofPred (fun x : ℕ => IsSquare (x ^ 2 / 10))).Infinite := by
+    rw [set_eq]
+    exact Set.infinite_range_of_injective XX_strictMono.injective
+  have h := (StrictMono.range_inj (Nat.nth_strictMono hinf) XX_strictMono).1
+    (by rw [Nat.range_nth_of_infinite hinf, set_eq])
+  exact congrFun h k
+
+theorem a_succ (n : ℕ) : a (n + 1) = XX n := by
+  unfold a
+  rw [if_neg (Nat.succ_ne_zero n), Nat.add_sub_cancel, nth_eq]
+
+theorem a_zero : a 0 = 0 := by simp [a]
+
+theorem XX_lin (n : ℕ) : (XX (n + 15) : ℤ) = 38 * XX (n + 8) - XX (n + 1) := by
+  have h1 := stepX n
+  have h2 := stepY n
+  have h3 : XX (n + 15) = 19 * XX (n + 8) + 60 * YY (n + 8) := stepX (n + 7)
+  zify at h1 h2 h3
+  linarith
+
+theorem solution : type_of% @OMA.S_oeis_a031149.main := by
   constructor
-  · rintro ⟨n, rfl⟩
-    change IsSquare (enumerated n ^ 2 / 10)
-    cases n with
-    | zero => exact ⟨0, rfl⟩
-    | succ m =>
-      let p := orbit (m / 7) ⟨m % 7, by omega⟩
-      have hb := orbit_bounds (m / 7) ⟨m % 7, by omega⟩
-      change 0 < p.1 ∧ 0 ≤ p.2 ∧ 0 ≤ norm p ∧ norm p < 10 at hb
-      apply (square_iff _).2
-      change ∃ y : ℕ, 0 ≤ norm (p.1.toNat, y) ∧ norm (p.1.toNat, y) < 10
-      refine ⟨p.2.toNat, ?_⟩
-      rw [Int.toNat_of_nonneg (le_of_lt hb.1), Int.toNat_of_nonneg hb.2.1, Prod.mk.eta]
-      exact hb.2.2
-  · intro hx
-    change IsSquare (x ^ 2 / 10) at hx
-    by_cases hz : x = 0
-    · exact ⟨0, by simpa [enumerated] using hz.symm⟩
-    · obtain ⟨y, yl, yu⟩ := (square_iff x).1 hx
-      obtain ⟨k, i, hi⟩ := orbit_complete (x : ℤ) (y : ℤ) (by omega) (by omega) yl yu
-      refine ⟨7 * k + i.val + 1, ?_⟩
-      have hq : (7 * k + i.val) / 7 = k := by omega
-      have hr : (⟨(7 * k + i.val) % 7, by omega⟩ : Fin 7) = i := by
-        apply Fin.ext
-        change (7 * k + i.val) % 7 = i.val
-        omega
-      rw [enumerated, hq, hr, ← hi]
+  · intro n hn
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 16 := ⟨n - 16, by omega⟩
+    have e1 : m + 16 - 7 = (m + 8) + 1 := by omega
+    have e2 : m + 16 - 14 = (m + 1) + 1 := by omega
+    rw [e1, e2, show m + 16 = (m + 15) + 1 from rfl, a_succ, a_succ, a_succ]
+    exact XX_lin m
+  · have hpoly : ((1 - 38 * X ^ 7 + X ^ 14) : PowerSeries ℤ)
+        = C 1 * X ^ 0 - C 38 * X ^ 7 + C 1 * X ^ 14 := by
+      simp only [map_ofNat, map_one]; ring
+    have hr : ((X ^ 2 * (1 + 2 * X + 3 * X ^ 2 + 4 * X ^ 3 + 7 * X ^ 4 + 13 * X ^ 5 + 16 * X ^ 6
+        - 19 * X ^ 7 - 38 * X ^ 8 - 57 * X ^ 9 - 16 * X ^ 10 - 13 * X ^ 11 - 7 * X ^ 12
+        - 4 * X ^ 13)) : PowerSeries ℤ)
+        = C 1 * X ^ 2 + C 2 * X ^ 3 + C 3 * X ^ 4 + C 4 * X ^ 5 + C 7 * X ^ 6 + C 13 * X ^ 7
+          + C 16 * X ^ 8 - C 19 * X ^ 9 - C 38 * X ^ 10 - C 57 * X ^ 11 - C 16 * X ^ 12
+          - C 13 * X ^ 13 - C 7 * X ^ 14 - C 4 * X ^ 15 := by
+      simp only [map_ofNat, map_one]; ring
+    rw [hpoly, hr]
+    simp only [sub_mul, add_mul, mul_assoc]
+    ext n
+    simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_mk,
+      PowerSeries.coeff_X_pow_mul', PowerSeries.coeff_X_pow]
+    rcases n with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | n
+    · norm_num [a_zero]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P, a_zero]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P]
+    · norm_num [a_succ, XX, P, a_zero]
+    · norm_num [a_succ, XX, P]
+    · have := XX_lin n
+      have e0 : n + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1
+          = (n + 15) + 1 := rfl
+      rw [e0]
+      have e1 : n + 15 + 1 - 7 = (n + 8) + 1 := by omega
+      have e2 : n + 15 + 1 - 14 = (n + 1) + 1 := by omega
+      have e3 : (a (n + 15 + 1) : ℤ) = XX (n + 15) := by rw [a_succ]
+      simp only [e1, e2, a_succ]
       simp
+      linarith
 
-private def terms : ℕ → ℤ
-  | 0 => 0
-  | n + 1 => enumerated n
+end OMA.P_oeis_a031149
 
-private theorem a_eq (n : ℕ) : (a n : ℤ) = terms n := by
-  have hinf : {x : ℕ | IsSquare (x ^ 2 / 10)}.Infinite := by
-    rw [← enumerated_range]
-    exact Set.infinite_range_of_injective enumerated_mono.injective
-  have heq : Nat.nth (fun x : ℕ => IsSquare (x ^ 2 / 10)) = enumerated := by
-    apply ((Nat.nth_strictMono hinf).range_inj enumerated_mono).mp
-    rw [enumerated_range, Nat.range_nth_of_infinite hinf]
-  cases n with
-  | zero => simp [a, terms]
-  | succ n => simp [a, terms, heq]
-
-private theorem terms_orbit (m : ℕ) :
-    terms (m + 2) = (orbit (m / 7) ⟨m % 7, by omega⟩).1 := by
-  change ((orbit (m / 7) ⟨m % 7, by omega⟩).1.toNat : ℤ) = _
-  exact Int.toNat_of_nonneg (le_of_lt (orbit_bounds (m / 7) _).1)
-
-private theorem recurrence (n : ℕ) (hn : 15 < n) :
-    terms n = 38 * terms (n - 7) - terms (n - 14) := by
-  let m := n - 16
-  have hn0 : n - 14 = m + 2 := by dsimp [m]; omega
-  have hn1 : n - 7 = (m + 7) + 2 := by dsimp [m]; omega
-  have hn2 : n = (m + 14) + 2 := by dsimp [m]; omega
-  rw [hn0, hn1, hn2, terms_orbit, terms_orbit, terms_orbit]
-  have hd1 : (m + 7) / 7 = m / 7 + 1 := by omega
-  have hd2 : (m + 14) / 7 = (m / 7 + 1) + 1 := by omega
-  have hr (d : ℕ) (hd : d = 7 ∨ d = 14) :
-      (⟨(m + d) % 7, by omega⟩ : Fin 7) = ⟨m % 7, by omega⟩ := by
-    apply Fin.ext
-    change (m + d) % 7 = m % 7
-    rcases hd with rfl | rfl <;> omega
-  rw [hd1, hd2, hr 7 (Or.inl rfl), hr 14 (Or.inr rfl)]
-  simp only [orbit, step]
-  ring
-
-private theorem genfun :
-    (1 - 38 * X ^ 7 + X ^ 14) * (PowerSeries.mk terms) =
-      (X ^ 2 * (1 + 2 * X + 3 * X ^ 2 + 4 * X ^ 3 + 7 * X ^ 4 + 13 * X ^ 5 + 16 * X ^ 6
-        - 19 * X ^ 7 - 38 * X ^ 8 - 57 * X ^ 9 - 16 * X ^ 10 - 13 * X ^ 11 - 7 * X ^ 12
-        - 4 * X ^ 13) : PowerSeries ℤ) := by
-  let F : PowerSeries ℤ := PowerSeries.mk terms
-  change (1 - 38 * X ^ 7 + X ^ 14) * F = _
-  have lhs : (1 - 38 * X ^ 7 + X ^ 14) * F = F - C 38 * (X ^ 7 * F) + X ^ 14 * F := by
-    simp only [map_ofNat]
-    ring
-  have rhs : (X ^ 2 * (1 + 2 * X + 3 * X ^ 2 + 4 * X ^ 3 + 7 * X ^ 4 + 13 * X ^ 5 + 16 * X ^ 6
-        - 19 * X ^ 7 - 38 * X ^ 8 - 57 * X ^ 9 - 16 * X ^ 10 - 13 * X ^ 11 - 7 * X ^ 12
-        - 4 * X ^ 13) : PowerSeries ℤ) =
-      X ^ 2 + C 2 * X ^ 3 + C 3 * X ^ 4 + C 4 * X ^ 5 + C 7 * X ^ 6 + C 13 * X ^ 7 +
-        C 16 * X ^ 8 - C 19 * X ^ 9 - C 38 * X ^ 10 - C 57 * X ^ 11 - C 16 * X ^ 12 -
-        C 13 * X ^ 13 - C 7 * X ^ 14 - C 4 * X ^ 15 := by
-    simp only [map_ofNat]
-    ring
-  rw [lhs, rhs]
-  ext n
-  simp only [map_add, map_sub, coeff_C_mul, coeff_X_pow_mul', coeff_X_pow, F, coeff_mk]
-  by_cases hn : 15 < n
-  · simp only [if_pos (show 7 ≤ n by omega), if_pos (show 14 ≤ n by omega),
-      if_neg (show n ≠ 2 by omega), if_neg (show n ≠ 3 by omega), if_neg (show n ≠ 4 by omega),
-      if_neg (show n ≠ 5 by omega), if_neg (show n ≠ 6 by omega), if_neg (show n ≠ 7 by omega),
-      if_neg (show n ≠ 8 by omega), if_neg (show n ≠ 9 by omega), if_neg (show n ≠ 10 by omega),
-      if_neg (show n ≠ 11 by omega), if_neg (show n ≠ 12 by omega), if_neg (show n ≠ 13 by omega),
-      if_neg (show n ≠ 14 by omega), if_neg (show n ≠ 15 by omega), mul_zero, sub_zero, add_zero]
-    linarith [recurrence n hn]
-  · interval_cases n <;> norm_num <;> decide
-
-theorem result : type_of% @OMA.S_oeis_a031149.main := by
-  refine ⟨fun n hn => ?_, ?_⟩
-  · simp only [a_eq]
-    exact recurrence n hn
-  · simpa only [a_eq] using genfun
-
-end OMA.A031149Proof
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a031149.main := OMA.A031149Proof.result
+theorem OMA.solution : type_of% @OMA.S_oeis_a031149.main :=
+  OMA.P_oeis_a031149.solution
