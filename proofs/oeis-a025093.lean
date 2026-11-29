@@ -1,168 +1,128 @@
 import OMAStatements.S_oeis_a025093
 import Mathlib
 
-/-!
-Colin Barker conjectured the recurrence and generating function for A025093.
-Source: https://oeis.org/A025093
--/
+namespace OMA.P_oeis_a025093
+open PowerSeries OMA.S_oeis_a025093
 
-namespace A025093Proof
+theorem Lrec (n : ℕ) : L (n + 2) = L (n + 1) + L n := by simp only [L]
 
-open OMA.S_oeis_a025093 PowerSeries
+theorem sum_eq (c : ℤ) (m : ℕ) :
+    ∑ i ∈ Finset.Icc 1 m, L i * (c - 2 * (i : ℤ)) =
+      c * (L (m + 2) - 3) - 2 * ((m : ℤ) * L (m + 2) - L (m + 3) + 4) := by
+  induction m with
+  | zero => simp [L]
+  | succ m ih =>
+    rw [Finset.sum_Icc_succ_top (by omega), ih]
+    have h3 : L (m + 3) = L (m + 2) + L (m + 1) := Lrec (m + 1)
+    have h4 : L (m + 1 + 3) = L (m + 3) + L (m + 2) := Lrec (m + 2)
+    have h2 : L (m + 1 + 2) = L (m + 3) := rfl
+    rw [h4, h2, h3]
+    push_cast
+    ring
 
-private def truncated_sum (n k : ℕ) : ℤ :=
-  ∑ i ∈ Finset.Icc 1 k, L i * (2 * ((n : ℤ) - i) + 3)
-
-private theorem partial_succ (n k : ℕ) :
-    truncated_sum n (k + 1) = truncated_sum n k + L (k + 1) * (2 * ((n : ℤ) - (k + 1 : ℕ)) + 3) := by
-  unfold truncated_sum
-  rw [Finset.sum_Icc_succ_top (by omega : 1 ≤ k + 1)]
-
-private theorem partial_linear (n k : ℕ) :
-    truncated_sum (n + 2) k - 2 * truncated_sum (n + 1) k + truncated_sum n k = 0 := by
-  unfold truncated_sum
-  rw [Finset.mul_sum, ← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
-  apply Finset.sum_eq_zero
+theorem a_eq (n m : ℕ) (h : (n + 1) / 2 = m) :
+    a n = (2 * (n : ℤ) + 3) * (L (m + 2) - 3) - 2 * ((m : ℤ) * L (m + 2) - L (m + 3) + 4) := by
+  unfold a
+  rw [h, ← sum_eq]
+  apply Finset.sum_congr rfl
   intro i _
-  push_cast
   ring
 
-private def second (n : ℕ) : ℤ := a (n + 2) - 2 * a (n + 1) + a n
-
-private theorem second_even (k : ℕ) : second (2 * k) = -(2 * (k : ℤ) + 1) * L (k + 1) := by
-  unfold second a
-  have h₀ : (2 * k + 1) / 2 = k := by omega
-  have h₁ : (2 * k + 1 + 1) / 2 = k + 1 := by omega
-  have h₂ : (2 * k + 2 + 1) / 2 = k + 1 := by omega
-  rw [h₂, h₁, h₀]
-  change truncated_sum (2 * k + 2) (k + 1) - 2 * truncated_sum (2 * k + 1) (k + 1) +
-    truncated_sum (2 * k) k = _
-  rw [partial_succ (2 * k + 2) k, partial_succ (2 * k + 1) k]
-  push_cast
-  linear_combination partial_linear (2 * k) k
-
-private theorem second_odd (k : ℕ) : second (2 * k + 1) = (2 * (k : ℤ) + 5) * L (k + 2) := by
-  unfold second a
-  have h₀ : (2 * k + 1 + 1) / 2 = k + 1 := by omega
-  have h₁ : (2 * k + 1 + 1 + 1) / 2 = k + 1 := by omega
-  have h₂ : (2 * k + 1 + 2 + 1) / 2 = k + 2 := by omega
-  rw [h₂, h₁, h₀]
-  change truncated_sum ((2 * k + 1) + 2) ((k + 1) + 1) -
-    2 * truncated_sum ((2 * k + 1) + 1) (k + 1) + truncated_sum (2 * k + 1) (k + 1) = _
-  rw [partial_succ ((2 * k + 1) + 2) (k + 1)]
-  push_cast
-  linear_combination partial_linear (2 * k + 1) (k + 1)
-
-private def weighted (b c : ℤ) (m : ℕ) : ℤ := (b * (m : ℤ) + c) * L m
-
-private theorem weighted_recurrence (b c : ℤ) (m : ℕ) :
-    weighted b c (m + 4) - 2 * weighted b c (m + 3) - weighted b c (m + 2) +
-      2 * weighted b c (m + 1) + weighted b c m = 0 := by
-  have h₂ : L (m + 2) = L (m + 1) + L m := rfl
-  have h₃ : L (m + 3) = L (m + 2) + L (m + 1) := rfl
-  have h₄ : L (m + 4) = L (m + 3) + L (m + 2) := rfl
-  unfold weighted
-  rw [h₄, h₃, h₂]
-  push_cast
-  ring
-
-private theorem second_recurrence (m : ℕ) :
-    second (m + 8) - 2 * second (m + 6) - second (m + 4) +
-      2 * second (m + 2) + second m = 0 := by
-  rcases Nat.even_or_odd m with ⟨k, hk⟩ | ⟨k, hk⟩
-  · have he : m = 2 * k := by omega
-    have term (j : ℕ) : second (m + 2 * j) = weighted (-2) 1 (k + 1 + j) := by
-      rw [show m + 2 * j = 2 * (k + j) by omega, second_even, weighted,
-        show k + j + 1 = k + 1 + j by omega]
-      push_cast
-      ring
-    have h := weighted_recurrence (-2) 1 (k + 1)
-    rw [← term 4, ← term 3, ← term 2, ← term 1, ← term 0] at h
-    simpa using h
-  · have term (j : ℕ) : second (m + 2 * j) = weighted 2 1 (k + 2 + j) := by
-      rw [show m + 2 * j = 2 * (k + j) + 1 by omega, second_odd, weighted,
-        show k + j + 2 = k + 2 + j by omega]
-      push_cast
-      ring
-    have h := weighted_recurrence 2 1 (k + 2)
-    rw [← term 4, ← term 3, ← term 2, ← term 1, ← term 0] at h
-    simpa using h
-
-private theorem recurrence (n : ℕ) (hn : 10 ≤ n) :
-    a n = 2 * a (n - 1) + a (n - 2) - 4 * a (n - 3) + 3 * a (n - 4) - 2 * a (n - 5) -
-      a (n - 6) + 4 * a (n - 7) - 3 * a (n - 8) + 2 * a (n - 9) - a (n - 10) := by
-  let m := n - 10
-  have h := second_recurrence m
-  unfold second at h
-  simp only [Nat.add_assoc, Nat.reduceAdd] at h
-  have index (j : ℕ) (hj : j ≤ 10) : m + j = n - (10 - j) := by
-    dsimp [m]
-    omega
-  rw [index 10 (by decide), index 9 (by decide), index 8 (by decide),
-    index 7 (by decide), index 6 (by decide), index 5 (by decide),
-    index 4 (by decide), index 3 (by decide), index 2 (by decide), index 1 (by decide)] at h
-  norm_num at h
-  linarith
-
-private theorem generating_function :
-    (1 - X) ^ 2 * (1 - X ^ 2 - X ^ 4) ^ 2 * PowerSeries.mk a =
-      (X * (3 - X + 9 * X ^ 2 - 7 * X ^ 3 - 5 * X ^ 4 - X ^ 5 - 2 * X ^ 6 - 2 * X ^ 7) :
-        PowerSeries ℤ) := by
-  let A : ℤ⟦X⟧ := mk a
-  change (1 - X) ^ 2 * (1 - X ^ 2 - X ^ 4) ^ 2 * A = _
-  have hC (k : ℕ) : C (k : ℤ) = (k : ℤ⟦X⟧) := map_natCast C k
-  have hc₂ : C (2 : ℤ) = (2 : ℤ⟦X⟧) := hC 2
-  have hc₃ : C (3 : ℤ) = (3 : ℤ⟦X⟧) := hC 3
-  have hc₄ : C (4 : ℤ) = (4 : ℤ⟦X⟧) := hC 4
-  have hc₅ : C (5 : ℤ) = (5 : ℤ⟦X⟧) := hC 5
-  have hc₇ : C (7 : ℤ) = (7 : ℤ⟦X⟧) := hC 7
-  have hc₉ : C (9 : ℤ) = (9 : ℤ⟦X⟧) := hC 9
-  have hleft : (1 - X) ^ 2 * (1 - X ^ 2 - X ^ 4) ^ 2 * A =
-      A - C 2 * (X ^ 1 * A) - X ^ 2 * A + C 4 * (X ^ 3 * A) - C 3 * (X ^ 4 * A) +
-        C 2 * (X ^ 5 * A) + X ^ 6 * A - C 4 * (X ^ 7 * A) + C 3 * (X ^ 8 * A) -
-        C 2 * (X ^ 9 * A) + X ^ 10 * A := by
-    rw [hc₂, hc₃, hc₄]
+theorem rec (n : ℕ) :
+    a (n + 11) = 2 * a (n + 10) + a (n + 9) - 4 * a (n + 8) + 3 * a (n + 7) - 2 * a (n + 6) -
+        a (n + 5) + 4 * a (n + 4) - 3 * a (n + 3) + 2 * a (n + 2) - a (n + 1) := by
+  have h2 (q : ℕ) : L (q + 2) = L (q + 1) + L q := Lrec q
+  have h3 (q : ℕ) : L (q + 3) = L (q + 2) + L (q + 1) := Lrec (q + 1)
+  have h4 (q : ℕ) : L (q + 4) = L (q + 3) + L (q + 2) := Lrec (q + 2)
+  have h5 (q : ℕ) : L (q + 5) = L (q + 4) + L (q + 3) := Lrec (q + 3)
+  have h6 (q : ℕ) : L (q + 6) = L (q + 5) + L (q + 4) := Lrec (q + 4)
+  have h7 (q : ℕ) : L (q + 7) = L (q + 6) + L (q + 5) := Lrec (q + 5)
+  have h8 (q : ℕ) : L (q + 8) = L (q + 7) + L (q + 6) := Lrec (q + 6)
+  have h9 (q : ℕ) : L (q + 9) = L (q + 8) + L (q + 7) := Lrec (q + 7)
+  obtain ⟨q, rfl | rfl⟩ : ∃ q, n = 2 * q ∨ n = 2 * q + 1 := ⟨n / 2, by omega⟩
+  · rw [a_eq (2 * q + 11) (q + 6) (by omega), a_eq (2 * q + 10) (q + 5) (by omega),
+      a_eq (2 * q + 9) (q + 5) (by omega), a_eq (2 * q + 8) (q + 4) (by omega),
+      a_eq (2 * q + 7) (q + 4) (by omega), a_eq (2 * q + 6) (q + 3) (by omega),
+      a_eq (2 * q + 5) (q + 3) (by omega), a_eq (2 * q + 4) (q + 2) (by omega),
+      a_eq (2 * q + 3) (q + 2) (by omega), a_eq (2 * q + 2) (q + 1) (by omega),
+      a_eq (2 * q + 1) (q + 1) (by omega)]
+    simp only [Nat.add_assoc, Nat.reduceAdd]
+    simp only [h9, h8, h7, h6, h5, h4, h3, h2]
+    push_cast
     ring
-  have hright : (X * (3 - X + 9 * X ^ 2 - 7 * X ^ 3 - 5 * X ^ 4 - X ^ 5 - 2 * X ^ 6 -
-      2 * X ^ 7) : ℤ⟦X⟧) =
-      C 3 * X - X ^ 2 + C 9 * X ^ 3 - C 7 * X ^ 4 - C 5 * X ^ 5 - X ^ 6 -
-        C 2 * X ^ 7 - C 2 * X ^ 8 := by
-    rw [hc₂, hc₃, hc₅, hc₇, hc₉]
+  · rw [a_eq (2 * q + 1 + 11) (q + 6) (by omega), a_eq (2 * q + 1 + 10) (q + 6) (by omega),
+      a_eq (2 * q + 1 + 9) (q + 5) (by omega), a_eq (2 * q + 1 + 8) (q + 5) (by omega),
+      a_eq (2 * q + 1 + 7) (q + 4) (by omega), a_eq (2 * q + 1 + 6) (q + 4) (by omega),
+      a_eq (2 * q + 1 + 5) (q + 3) (by omega), a_eq (2 * q + 1 + 4) (q + 3) (by omega),
+      a_eq (2 * q + 1 + 3) (q + 2) (by omega), a_eq (2 * q + 1 + 2) (q + 2) (by omega),
+      a_eq (2 * q + 1 + 1) (q + 1) (by omega)]
+    simp only [Nat.add_assoc, Nat.reduceAdd]
+    simp only [h9, h8, h7, h6, h5, h4, h3, h2]
+    push_cast
     ring
-  rw [hleft, hright]
+
+set_option maxHeartbeats 4000000 in
+theorem solution : type_of% @OMA.S_oeis_a025093.main := by
+  have hrec : ∀ n : ℕ, 10 < n →
+      a n = 2 * a (n - 1) + a (n - 2) - 4 * a (n - 3) + 3 * a (n - 4) - 2 * a (n - 5) -
+        a (n - 6) + 4 * a (n - 7) - 3 * a (n - 8) + 2 * a (n - 9) - a (n - 10) := by
+    intro n hn
+    obtain ⟨k, rfl⟩ : ∃ k, n = k + 11 := ⟨n - 11, by omega⟩
+    simpa using rec k
+  refine ⟨hrec, ?_⟩
+  have v0 : a 0 = 0 := by decide
+  have v1 : a 1 = 3 := by decide
+  have v2 : a 2 = 5 := by decide
+  have v3 : a 3 = 22 := by decide
+  have v4 : a 4 = 30 := by decide
+  have v5 : a 5 = 66 := by decide
+  have v6 : a 6 = 82 := by decide
+  have v7 : a 7 = 161 := by decide
+  have v8 : a 8 = 191 := by decide
+  have v9 : a 9 = 342 := by decide
+  have v10 : a 10 = 394 := by decide
+  have hpoly : ((1 - X) ^ 2 * (1 - X ^ 2 - X ^ 4) ^ 2 : PowerSeries ℤ)
+      = 1 - C 2 * X ^ 1 - C 1 * X ^ 2 + C 4 * X ^ 3 - C 3 * X ^ 4 + C 2 * X ^ 5 + C 1 * X ^ 6 - C 4 * X ^ 7 + C 3 * X ^ 8 - C 2 * X ^ 9 + C 1 * X ^ 10 := by
+    simp only [map_ofNat, map_one]; ring
+  have hr : (X * (3 - X + 9 * X ^ 2 - 7 * X ^ 3 - 5 * X ^ 4 - X ^ 5 - 2 * X ^ 6 - 2 * X ^ 7) :
+        PowerSeries ℤ)
+      = C 3 * X ^ 1 - C 1 * X ^ 2 + C 9 * X ^ 3 - C 7 * X ^ 4 - C 5 * X ^ 5 - C 1 * X ^ 6 - C 2 * X ^ 7 - C 2 * X ^ 8 := by
+    simp only [map_ofNat, map_one]; ring
+  rw [hpoly, hr]
+  simp only [sub_mul, add_mul, one_mul, mul_assoc]
   ext n
-  by_cases hn : 10 ≤ n
-  · have shift (j : ℕ) (hj : j ≤ 10) : coeff n (X ^ j * A) = a (n - j) := by
-      rw [coeff_X_pow_mul', if_pos (by omega)]
-      simp [A]
-    have vanish (j : ℕ) (hj : j ≤ 8) : coeff n (X ^ j : ℤ⟦X⟧) = 0 := by
-      simp [coeff_X_pow, show n ≠ j by omega]
-    have vanishX : coeff n (X : ℤ⟦X⟧) = 0 := by simpa using vanish 1 (by decide)
-    simp only [map_add, map_sub, coeff_C_mul, shift 1 (by decide), shift 2 (by decide),
-      shift 3 (by decide), shift 4 (by decide), shift 5 (by decide), shift 6 (by decide),
-      shift 7 (by decide), shift 8 (by decide), shift 9 (by decide), shift 10 (by decide),
-      vanishX, vanish 2 (by decide), vanish 3 (by decide), vanish 4 (by decide),
-      vanish 5 (by decide), vanish 6 (by decide), vanish 7 (by decide), vanish 8 (by decide),
-      mul_zero, add_zero, sub_zero]
-    simp only [A, coeff_mk]
-    linarith [recurrence n hn]
-  · have a₀ : a 0 = 0 := by decide
-    have a₁ : a 1 = 3 := by decide
-    have a₂ : a 2 = 5 := by decide
-    have a₃ : a 3 = 22 := by decide
-    have a₄ : a 4 = 30 := by decide
-    have a₅ : a 5 = 66 := by decide
-    have a₆ : a 6 = 82 := by decide
-    have a₇ : a 7 = 161 := by decide
-    have a₈ : a 8 = 191 := by decide
-    have a₉ : a 9 = 342 := by decide
-    interval_cases n <;>
-      simp only [map_add, map_sub, coeff_C_mul, coeff_X_pow_mul', coeff_X, coeff_X_pow,
-        A, coeff_mk] <;>
-      norm_num [a₀, a₁, a₂, a₃, a₄, a₅, a₆, a₇, a₈, a₉]
+  simp only [map_add, map_sub, PowerSeries.coeff_C_mul, PowerSeries.coeff_mk,
+    PowerSeries.coeff_X_pow_mul', PowerSeries.coeff_X_pow]
+  rcases n with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | n
+  · simp [v0]
+  · simp [v0, v1]
+  · simp [v0, v1, v2]
+  · simp [v0, v1, v2, v3]
+  · simp [v0, v1, v2, v3, v4]
+  · simp [v0, v1, v2, v3, v4, v5]
+  · simp [v0, v1, v2, v3, v4, v5, v6]
+  · simp [v0, v1, v2, v3, v4, v5, v6, v7]
+  · simp [v0, v1, v2, v3, v4, v5, v6, v7, v8]
+  · simp [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9]
+  · simp [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10]
+  · have := rec n
+    have e0 : n + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 = n + 11 := rfl
+    rw [e0]
+    have e1 : n + 11 - 1 = n + 10 := by omega
+    have e2 : n + 11 - 2 = n + 9 := by omega
+    have e3 : n + 11 - 3 = n + 8 := by omega
+    have e4 : n + 11 - 4 = n + 7 := by omega
+    have e5 : n + 11 - 5 = n + 6 := by omega
+    have e6 : n + 11 - 6 = n + 5 := by omega
+    have e7 : n + 11 - 7 = n + 4 := by omega
+    have e8 : n + 11 - 8 = n + 3 := by omega
+    have e9 : n + 11 - 9 = n + 2 := by omega
+    have e10 : n + 11 - 10 = n + 1 := by omega
+    simp only [e1, e2, e3, e4, e5, e6, e7, e8, e9, e10]
+    simp
+    linarith
 
-end A025093Proof
+end OMA.P_oeis_a025093
 
-open A025093Proof in
 theorem OMA.solution : type_of% @OMA.S_oeis_a025093.main :=
-  ⟨fun n hn => recurrence n (by omega), generating_function⟩
+  OMA.P_oeis_a025093.solution
